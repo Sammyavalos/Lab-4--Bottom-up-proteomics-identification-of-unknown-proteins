@@ -1,0 +1,325 @@
+R script for C5 
+# C5 - 20kDa Sample 
+
+# Load packages
+library(MALDIquant)
+library(MALDIquantForeign)
+
+# Choose and import the C5 file
+file_path <- file.choose()
+s <- importMzMl(file_path)
+
+cat("Number of spectra:", length(s), "\n")
+
+# Plot the original spectrum
+plot(
+  s[[1]],
+  main = "C5 20kDa Sample",
+  xlab = "m/z",
+  ylab = "Intensity"
+)
+
+# Estimate the baseline
+BC <- estimateBaseline(s[[1]], method = "SNIP")
+
+plot(
+  s[[1]],
+  main = "C5 20kDa Sample",
+  xlab = "m/z",
+  ylab = "Intensity"
+)
+
+lines(BC, col = "red", lwd = 2)
+
+# Remove the baseline
+s <- removeBaseline(s, method = "SNIP")
+
+# Normalize the intensity
+s <- calibrateIntensity(s, method = "TIC")
+
+# Check how many spectra there are
+cat("Spectra before alignment:", length(s), "\n")
+
+# Align and average if there is more than one spectrum
+if (length(s) > 1) {
+  
+  s <- alignSpectra(
+    s,
+    halfWindowSize = 20,
+    SNR = 2,
+    tolerance = 0.002,
+    warpingMethod = "lowess"
+  )
+  
+  s <- averageMassSpectra(
+    s,
+    labels = s,
+    method = "mean"
+  )
+}
+
+# Estimate the noise
+noise <- estimateNoise(s[[1]], method = "MAD")
+
+# Find the peaks
+peaks_SNR5 <- detectPeaks(
+  s,
+  method = "MAD",
+  halfWindowSize = 20,
+  SNR = 5
+)
+
+# Group peaks that are close together
+peaks <- binPeaks(
+  peaks_SNR5,
+  tolerance = 0.008
+)
+
+# Make the intensity matrix
+featureMatrix <- intensityMatrix(peaks, s)
+
+# Put the m/z values and intensities into a table
+peak_table <- data.frame(
+  mz = attr(featureMatrix, "mass"),
+  intensity = as.numeric(featureMatrix[1, ])
+)
+
+# Remove empty rows
+peak_table <- peak_table[complete.cases(peak_table), ]
+
+# Put the peaks in m/z order
+peak_table <- peak_table[order(peak_table$mz), ]
+
+# Pick the five strongest peaks to label on the graph
+number_to_label <- min(5, nrow(peak_table))
+
+strongest_peaks <- order(
+  peak_table$intensity,
+  decreasing = TRUE
+)[seq_len(number_to_label)]
+
+# Put the labels in m/z order
+strongest_peaks <- strongest_peaks[
+  order(peak_table$mz[strongest_peaks])
+]
+
+label_mz <- peak_table$mz[strongest_peaks]
+label_intensity <- peak_table$intensity[strongest_peaks]
+
+# Plot the processed C5 spectrum
+plot(
+  s[[1]],
+  main = "C5 20kDa Sample",
+  xlab = "m/z",
+  ylab = "Normalized Intensity",
+  ylim = c(0, max(intensity(s[[1]])) * 1.25)
+)
+
+# Add the m/z labels above the five strongest peaks
+label_heights <- label_intensity *
+  rep(c(1.10, 1.22), length.out = number_to_label)
+
+text(
+  x = label_mz,
+  y = label_heights,
+  labels = round(label_mz, 1),
+  cex = 0.75,
+  col = "blue",
+  pos = 3,
+  offset = 0.3
+)
+
+# Show the peak table
+cat("\nC5 20kDa Sample - Peak Table\n")
+
+print(peak_table, row.names = FALSE)
+
+cat("Number of peaks:", nrow(peak_table), "\n")
+
+# Open the table
+View(peak_table)
+
+# Save the table as a CSV file
+output_file <- file.path(
+  dirname(file_path),
+  "2_20kDa_C5_peak_list.csv"
+)
+
+write.csv(
+  peak_table,
+  file = output_file,
+  row.names = FALSE
+)
+
+cat("File saved to:", output_file, "\n")
+
+
+
+
+
+
+
+
+
+
+
+
+
+R script for C8 
+
+
+
+# C8 - 20-80kDa Sample
+
+# Load packages
+library(MALDIquant)
+library(MALDIquantForeign)
+
+# Choose and import the C8 file
+file_path <- file.choose()
+s <- importMzMl(file_path)
+
+cat("Number of spectra:", length(s), "\n")
+
+# Keep track of the number of spectra
+n_spectra <- length(s)
+
+# Plot the original spectrum
+plot(
+  s[[1]],
+  main = "C8 20-80kDa Sample",
+  xlab = "m/z",
+  ylab = "Intensity"
+)
+
+# Estimate the baseline
+BC <- estimateBaseline(s[[1]], method = "SNIP")
+
+plot(
+  s[[1]],
+  main = "C8 20-80kDa Sample",
+  xlab = "m/z",
+  ylab = "Intensity"
+)
+
+lines(BC, col = "red", lwd = 2)
+
+# Remove the baseline
+s <- removeBaseline(s, method = "SNIP")
+
+# Normalize the intensity
+s <- calibrateIntensity(s, method = "TIC")
+
+# Align and average if there is more than one spectrum
+if (n_spectra > 1) {
+
+  s <- alignSpectra(
+    s,
+    halfWindowSize = 20,
+    SNR = 2,
+    tolerance = 0.002,
+    warpingMethod = "lowess"
+  )
+
+  s <- list(
+    averageMassSpectra(s, method = "mean")
+  )
+}
+
+# Estimate the noise
+noise <- estimateNoise(s[[1]], method = "MAD")
+
+# Find the peaks
+peaks_SNR5 <- detectPeaks(
+  s,
+  method = "MAD",
+  halfWindowSize = 20,
+  SNR = 5
+)
+
+# Group peaks that are close together
+peaks <- binPeaks(
+  peaks_SNR5,
+  tolerance = 0.008
+)
+
+# Make the intensity matrix
+featureMatrix <- intensityMatrix(peaks, s)
+
+# Put the m/z values and intensities into a table
+peak_table <- data.frame(
+  mz = attr(featureMatrix, "mass"),
+  intensity = as.numeric(featureMatrix[1, ])
+)
+
+# Remove empty rows
+peak_table <- peak_table[complete.cases(peak_table), ]
+
+# Put the peaks in m/z order
+peak_table <- peak_table[order(peak_table$mz), ]
+
+# Pick the five strongest peaks to label on the graph
+number_to_label <- min(5, nrow(peak_table))
+
+strongest_peaks <- order(
+  peak_table$intensity,
+  decreasing = TRUE
+)[seq_len(number_to_label)]
+
+# Put the labels in m/z order
+strongest_peaks <- strongest_peaks[
+  order(peak_table$mz[strongest_peaks])
+]
+
+label_mz <- peak_table$mz[strongest_peaks]
+label_intensity <- peak_table$intensity[strongest_peaks]
+
+# Plot the processed C8 spectrum
+plot(
+  s[[1]],
+  main = "C8 20-80kDa Sample",
+  xlab = "m/z",
+  ylab = "Normalized Intensity",
+  ylim = c(0, max(intensity(s[[1]])) * 1.25)
+)
+
+# Add the labels above the five strongest peaks
+label_heights <- label_intensity *
+  rep(c(1.10, 1.22), length.out = number_to_label)
+
+text(
+  x = label_mz,
+  y = label_heights,
+  labels = round(label_mz, 1),
+  cex = 0.75,
+  col = "blue",
+  pos = 3,
+  offset = 0.3
+)
+
+# Show the peak table
+cat("\nC8 20-80kDa Sample - Peak Table\n")
+
+print(peak_table, row.names = FALSE)
+
+cat("Number of peaks:", nrow(peak_table), "\n")
+
+# Open the table
+View(peak_table)
+
+# Save the table as a CSV file
+output_file <- file.path(
+  dirname(file_path),
+  "C8_20-80kDa_peak_list.csv"
+)
+
+write.csv(
+  peak_table,
+  file = output_file,
+  row.names = FALSE
+)
+
+cat("File saved to:", output_file, "\n")
+
+
+
